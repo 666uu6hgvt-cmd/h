@@ -1,39 +1,51 @@
 
-name: JAFAR AI - Android APK
+name: JAFAR AI Android Build
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Download repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Locate project
+      - name: Extract ZIP files
         run: |
-          find . -name settings.gradle -o -name settings.gradle.kts
+          find . -type f -iname "*.zip" -print0 | while IFS= read -r -d '' f; do
+            echo "Extracting: $f"
+            mkdir -p extracted
+            unzip -o "$f" -d extracted
+          done
+
+      - name: Find Android project
+        run: |
+          echo "Repository files:"
+          find . -maxdepth 4 -type f | head -200
+
+          SETTINGS=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: No Gradle Android project found."
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          echo "Found project: $PROJECT_DIR"
 
       - name: Build APK
         run: |
-          PROJECT_DIR=$(dirname "$(find . -name settings.gradle -o -name settings.gradle.kts | head -n 1)")
-          echo "Project: $PROJECT_DIR"
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
